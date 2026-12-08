@@ -19,7 +19,6 @@ jobs:
     env:
       OPENWRT_SERIES: '25.12'
       NFTFLOW_REPOSITORY: madwind/luci-app-nftflow
-      WLOC_REPOSITORY: madwind/luci-app-wloc
       APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
       GH_TOKEN: ${{ github.token }}
 
@@ -61,33 +60,20 @@ jobs:
         run: |
           set -euo pipefail
           incoming="$RUNNER_TEMP/incoming"
-          mkdir -p "$incoming/nftflow" "$incoming/wloc"
+          mkdir -p "$incoming/nftflow"
 
           gh api "repos/$NFTFLOW_REPOSITORY/releases/latest" > "$incoming/nftflow-release.json"
-          gh api "repos/$WLOC_REPOSITORY/releases/latest" > "$incoming/wloc-release.json"
 
           nftflow_tag="$(jq -er '.tag_name' "$incoming/nftflow-release.json")"
-          wloc_tag="$(jq -er '.tag_name' "$incoming/wloc-release.json")"
 
           gh release download "$nftflow_tag" \
             --repo "$NFTFLOW_REPOSITORY" \
             --pattern 'luci-app-nftflow-*.apk' \
             --dir "$incoming/nftflow"
 
-          gh release download "$wloc_tag" \
-            --repo "$WLOC_REPOSITORY" \
-            --pattern 'luci-app-wloc-*-aarch64_generic.apk' \
-            --dir "$incoming/wloc"
-
           mapfile -t nftflow_apks < <(find "$incoming/nftflow" -maxdepth 1 -type f -name 'luci-app-nftflow-*.apk' -print)
           [[ ${#nftflow_apks[@]} -eq 1 ]] || {
             echo "Expected exactly one NftFlow APK, found ${#nftflow_apks[@]}" >&2
-            exit 1
-          }
-
-          mapfile -t wloc_apks < <(find "$incoming/wloc" -maxdepth 1 -type f -name 'luci-app-wloc-*-aarch64_generic.apk' -print)
-          [[ ${#wloc_apks[@]} -eq 1 ]] || {
-            echo "Expected exactly one WLOC APK for aarch64_generic, found ${#wloc_apks[@]}" >&2
             exit 1
           }
 
@@ -108,10 +94,8 @@ jobs:
           }
 
           verify_assets "$incoming/nftflow-release.json" "$incoming/nftflow"
-          verify_assets "$incoming/wloc-release.json" "$incoming/wloc"
 
           printf 'NFTFLOW_TAG=%s\n' "$nftflow_tag" >> "$GITHUB_ENV"
-          printf 'WLOC_TAG=%s\n' "$wloc_tag" >> "$GITHUB_ENV"
 
       - name: Build signed repository indexes
         shell: bash
@@ -121,18 +105,11 @@ jobs:
           repository_dir="$RUNNER_TEMP/apk-repository"
           signing_key="$RUNNER_TEMP/madwind-apk-signing.pem"
           nftflow_apk="$(find "$incoming/nftflow" -maxdepth 1 -type f -name 'luci-app-nftflow-*.apk' -print -quit)"
-          wloc_version="${WLOC_TAG#v}"
-
-          wloc_apk="$(find "$incoming/wloc" -maxdepth 1 -type f -name 'luci-app-wloc-*-aarch64_generic.apk' -print -quit)"
 
           for arch in x86_64 aarch64_generic; do
             arch_dir="$repository_dir/$OPENWRT_SERIES/$arch"
             mkdir -p "$arch_dir"
             cp "$nftflow_apk" "$arch_dir/"
-
-            if [[ "$arch" == "aarch64_generic" ]]; then
-              cp "$wloc_apk" "$arch_dir/luci-app-wloc-${wloc_version}.apk"
-            fi
 
             docker run --rm \
               -v "$repository_dir:/repo" \
@@ -150,9 +127,8 @@ jobs:
           jq -n \
             --arg openwrt "$OPENWRT_SERIES" \
             --arg nftflow "$NFTFLOW_TAG" \
-            --arg wloc "$WLOC_TAG" \
             --arg generated "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" \
-            '{openwrt: $openwrt, nftflow: $nftflow, wloc: $wloc, generated: $generated}' \
+            '{openwrt: $openwrt, nftflow: $nftflow, generated: $generated}' \
             > "$repository_dir/manifest.json"
 
       - name: Publish repo branch
@@ -182,5 +158,5 @@ jobs:
             exit 0
           fi
 
-          git commit -m "repo: publish $NFTFLOW_TAG and $WLOC_TAG"
+          git commit -m "repo: publish $NFTFLOW_TAG"
           git push origin repo

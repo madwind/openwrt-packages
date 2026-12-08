@@ -65,8 +65,4 @@ rm -f "$feeds_tmp"
 apk update
 
 echo "openwrt-packages: repository configured for OpenWrt ${SERIES} / ${arch}"
-if [ "$arch" = 'aarch64_generic' ]; then
-    echo 'openwrt-packages: install with: apk add luci-app-nftflow luci-app-wloc'
-else
-    echo 'openwrt-packages: install with: apk add luci-app-nftflow'
-fi
+echo 'openwrt-packages: install with: apk add luci-app-nftflow'
