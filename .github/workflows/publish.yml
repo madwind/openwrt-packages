@@ -118,9 +118,32 @@ jobs:
               alpine:3.23 \
               sh -ec 'apk mkndx --allow-untrusted --sign /signing.pem --output packages.adb *.apk'
 
+            # Generate the OpenWrt v2 JSON index consumed by owut/ASU.
+            docker run --rm \
+              -v "$repository_dir:/repo:ro" \
+              -w "/repo/$OPENWRT_SERIES/$arch" \
+              alpine:3.23 \
+              apk adbdump --format json packages.adb |
+              jq -e --arg arch "$arch" '
+                (if type == "object" then .packages else . end) as $packages |
+                if ($packages | type) != "array" or ($packages | length) == 0 then
+                  error("Empty or invalid APK index")
+                else
+                  {
+                    version: 2,
+                    architecture: $arch,
+                    packages: ($packages | map(
+                      . as $p |
+                      (($p.tags // []) | map(select(startswith("openwrt:abiversion="))) | first // "" | sub("^openwrt:abiversion="; "")) as $abi |
+                      {key: (if $abi == "" then $p.name else ($p.name | rtrimstr($abi)) end), value: $p.version}
+                    ) | from_entries)
+                  }
+                end
+              ' > "$arch_dir/index.json"
+
             (
               cd "$arch_dir"
-              sha256sum *.apk packages.adb > SHA256SUMS
+              sha256sum *.apk packages.adb index.json > SHA256SUMS
             )
           done
 
