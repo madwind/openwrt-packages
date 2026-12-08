@@ -25,8 +25,8 @@ if [ -r /etc/openwrt_release ]; then
 fi
 
 case "$release" in
-    25.12*) ;;
-    *) fail "unsupported OpenWrt release: ${release:-unknown}; this repository currently targets 25.12" ;;
+    25.12*|SNAPSHOT) ;;
+    *) fail "unsupported OpenWrt release: ${release:-unknown}; this repository supports 25.12 and SNAPSHOT" ;;
 esac
 
 # Use apk's configured package architecture. apk --print-arch may report only
@@ -64,5 +64,5 @@ rm -f "$feeds_tmp"
 
 apk update
 
-echo "openwrt-packages: repository configured for OpenWrt ${SERIES} / ${arch}"
+echo "openwrt-packages: repository configured for OpenWrt ${release} / ${arch} (feed: ${SERIES})"
 echo 'openwrt-packages: install with: apk add luci-app-nftflow'

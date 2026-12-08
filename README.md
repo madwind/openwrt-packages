@@ -1,12 +1,19 @@
 # OpenWrt Packages
 
-Signed APK repository for packages maintained by `madwind` on OpenWrt 25.12.
+Signed APK repository for packages maintained by `madwind` on OpenWrt 25.12 and mainline SNAPSHOT.
 
 ## Packages
 
 - `luci-app-nftflow`
 
 Runtime dependencies such as `xray-core` are not mirrored here. They remain managed by the official OpenWrt repositories.
+
+## Supported OpenWrt releases
+
+- OpenWrt 25.12 (including 25.12 snapshots)
+- OpenWrt mainline SNAPSHOT (APK-based)
+
+Both use the existing `25.12/` feed because `luci-app-nftflow` is architecture-independent. Runtime dependencies are resolved from the device's official feeds. Compatibility with future SNAPSHOT LuCI and ucode changes is not guaranteed.
 
 ## Supported architectures
 
